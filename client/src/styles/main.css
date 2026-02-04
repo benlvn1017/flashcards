@@ -1,0 +1,25 @@
+.card {
+    outline: 1px solid red;
+    font-size: 2em;
+}
+
+.front {
+    background-color: yellow;
+}
+
+.back {
+    background-color: grey;
+}
+
+.textDiv {
+    border: 1px solid black;
+    width: 100%;
+    height: 30px;
+}
+.textDiv:focus {
+    border: 1px solid blue;
+}
+
+.typeStudy img {
+    width: 400px;
+}
