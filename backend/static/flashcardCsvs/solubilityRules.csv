@@ -1,0 +1,9 @@
+ID	Rule
+1	nitrate, chlorate, perchlorate, acetate are soluble except silver acetate
+2	alkali metals, ammonium are soluble
+3	chloride, bromide, iodide are soluble except with silver, mercury, lead(II)
+4	fluoride is soluble except with magnesium, calcium, strontium, barium, lead(II)
+5	sulfate is soluble except with calcium, strontium, barium, silver, mercury, lead(II)
+6	sulfide is insoluble except with alkali metals, alkaline earth metals, ammonium
+7+8	carbonate, phosphate, chromate, hydroxide, oxide are insoluble except with alkali metals, ammonium
+8.5	barium hydroxide, strontium hydroxide are somewhat soluble

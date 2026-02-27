@@ -1,11 +1,10 @@
-from flask import Flask, request
-from flask_restx import Api,Resource,fields
+from flask import Flask, jsonify
+from flask_restx import Api,Resource
 from config import DevConfig
 from flask_cors import CORS
 import csv
 import os
-import random
-import random
+import re
 
 app=Flask(__name__)
 app.config.from_object(DevConfig)
@@ -14,100 +13,40 @@ api=Api(app,doc='/docs')
 basedir = os.path.abspath(os.path.dirname(__file__))
 flashcardFolder = os.path.join(basedir, 'static/flashcardCsvs')
 
-session_configuration_model=api.model(
-    "Session Configuration",
-    {
-        "id": fields.Integer,
-        "frontFieldname": fields.String,
-        "backFieldname": fields.String,
-        "shuffle": fields.Boolean,
-        "selectCards": fields.List(fields.String)
-    }
-)
-flashcard_model=api.model(
-    "Session Configuration",
-    {
-        "front": fields.String(),
-        "back": fields.String(),
-    }
-)
+flashcardModels = [
+        {"name": "Solubility Rules", "csv": "solubilityRules.csv"},
+        {"name": "First generation pokemon", "csv": "pokemon.csv"},
+        {"name": "Polyatomic Ions", "csv": "polyatomicIons.csv"},
+        {"name": "World Nations", "csv": "nations.csv"},
+        {"name": "Así Se Dice 1 Ch1", "csv": "asiSeDice1Ch1.csv"},
+        {"name": "Así Se Dice 1 Ch2", "csv": "asiSeDice1Ch2.csv"},
+        {"name": "Así Se Dice 1 Ch3", "csv": "asiSeDice1Ch3.csv"},
+        {"name": "Así Se Dice 1 Ch4", "csv": "asiSeDice1Ch4.csv"},
+        {"name": "Así Se Dice 1 Ch5", "csv": "asiSeDice1Ch5.csv"},
+        {"name": "Así Se Dice 1 Ch6", "csv": "asiSeDice1Ch6.csv"},
+        {"name": "Así Se Dice 1 Ch7", "csv": "asiSeDice1Ch7.csv"},
+        {"name": "Así Se Dice 1 Ch8", "csv": "asiSeDice1Ch8.csv"},
+        {"name": "Así Se Dice 1 Ch9", "csv": "asiSeDice1Ch9.csv"},
+]
 
-"""
-Assumptions:
-- Comma separated values without whitespace
-- All values one of these formats where # is any integer: #, #-#, -#, #-
-- Also valid: #rand<one of the above formats>
-- For #, #-#, -#, #- – 1 <= # <= totalNumCards
-- For #-#, the first # < the second # 
-"""
-def rangeStringToArray(rangeString, totalNumCards):
-    selectionAsArray = [int(ind) if ind != '' else None for ind in (rangeString if len(rangeString) > 0 else "-").split("-") ]
-    if len(selectionAsArray) == 1:
-        selectionAsArray += [selectionAsArray[0]]
-    if selectionAsArray[0] == None:
-        selectionAsArray[0] = 1
-    if selectionAsArray[-1] == None:
-        selectionAsArray[-1] = totalNumCards
-    return list(range(selectionAsArray[0], selectionAsArray[1]+1))
-
-
-def parseSelectCards(selectCardsString, totalNumCards):
-    selections = set()
-    rands = []
-    for selection in selectCardsString.split(","):
-        if 'rand' in selection:
-            rands += [selection]
-            continue
-        selections |= set(rangeStringToArray(selection, totalNumCards))
-    for randString in rands:
-        parsed = randString.split('rand')
-        possibleNumbers = set(filter(lambda i: i not in selections, rangeStringToArray(parsed[1], totalNumCards)))
-        for _ in range(int(parsed[0])):
-            if len(possibleNumbers) == 0:
-                break
-            choice = random.choice(list(possibleNumbers))
-            selections.add(choice)
-            possibleNumbers.remove(choice)
-    return sorted(list(selections))
-
-
-
-
-@api.route('/hello')
-class HelloResource(Resource):
+@api.route('/flashcard')
+class FlashcardsResource(Resource):
     def get(self):
-        return {"message":"Hello World"}
-    
+        return jsonify([model['name'] for model in flashcardModels])
+
 @api.route('/flashcard/<int:id>')
 class FlashcardResource(Resource):
-    @api.marshal_list_with(flashcard_model)
-    @api.expect(session_configuration_model)
     def get(self, id):
-        flashcardModels = [
-            {
-                "filename": "flagFlashcards.csv",
-                "defaultFrontFieldname": "flag",
-                "defaultBackFieldname": "name"
-            }, 
-            {
-                "filename": "solubilityRules.csv",
-                "defaultFrontFieldname": "ID",
-                "defaultBackFieldname": "Rule"
-            }
-        ]
-        configuration=request.args
-        print(configuration)
-        flashcardModel = flashcardModels[id]
-        with open(os.path.join(flashcardFolder, flashcardModel["filename"])) as flashcardCsv:
-            frontFieldname = configuration.get("frontFieldname", flashcardModel["defaultFrontFieldname"])
-            backFieldname = configuration.get("backFieldname", flashcardModel["defaultBackFieldname"])
-            allCards = [{k: v for k, v in row.items()} for row in csv.DictReader(flashcardCsv, skipinitialspace=True)]
-            selectedCards = [allCards[int(i)] for i in configuration.get("selectCards", ','.join([str(j) for j in range(len(allCards))])).split(',')]
-            shuffle = (configuration.get("shuffle", "false") == "true")
-            if shuffle:
-                print("hello")
-                random.shuffle(selectedCards)
-            return [{"front": b[frontFieldname], "back": b[backFieldname]} for b in selectedCards]
+        with open(os.path.join(flashcardFolder, flashcardModels[id]['csv'])) as flashcardCsv:
+            csv_reader = csv.reader(flashcardCsv, delimiter='\t')
+            header = next(csv_reader)
+            flashcardCsv.seek(0)
+            allData = [{k: v for k, v in row.items()} for row in csv.DictReader(flashcardCsv, skipinitialspace=True, delimiter='\t')]
+            print(allData[0])
+            imagePattern = re.compile('^<img src=".+" \\/>$')
+            columnData = [{"columnName": colName, "isAnswerable": len(imagePattern.findall(allData[0][colName])) == 0} for colName in header]
+            return jsonify({"columnData": columnData, "flashcardData": allData})
+
         
 
 if __name__ == '__main__':
